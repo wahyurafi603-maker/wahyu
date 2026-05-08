@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lavero Indonesia Fried Chicken | Order Online</title>
+    <!-- Firebase SDK (Compatibility Mode) -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons & Fonts -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --lavero-red: #be123c; 
+            --lavero-gold: #fbbf24; 
+            --lavero-dark: #4c0519; 
+            --lavero-soft-bg: #fffafa;
+        }
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: var(--lavero-soft-bg); 
+            color: #1e293b; 
+            overflow-x: hidden; 
+        }
+        
+        .bg-lavero { background: linear-gradient(135deg, var(--lavero-red), var(--lavero-dark)); }
+        
+        .lavero-card { 
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            border: 1px solid rgba(226, 232, 240, 0.6); 
+            background: white; 
+            border-radius: 2rem; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        
+        .lavero-card:hover { 
+            transform: translateY(-10px); 
+            box-shadow: 0 20px 25px -5px rgba(190, 18, 60, 0.1); 
+            border-color: var(--lavero-red);
+        }
+
+        .active-nav { 
+            color: var(--lavero-red) !important; 
+            background: rgba(190, 18, 60, 0.08);
+            border-radius: 1.5rem;
+        }
+
+        .pulse-promo { animation: pulse-orange 2s infinite; }
+        @keyframes pulse-orange {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+            100% { transform: scale(1); }
+        }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes slide-up { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .animate-slide-up { animation: slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fade-in { animation: fade-in 0.4s ease-out; }
+
+        .image-container { position: relative; overflow: hidden; border-radius: 1.5rem; }
+        .image-container img { transition: transform 0.5s ease; }
+        .lavero-card:hover .image-container img { transform: scale(1.1); }
+    </style>
+</head>
+<body class="pb-32 hide-scroll">
+
+    <!-- TOP BAR PROMO -->
+    <div class="bg-amber-400 text-red-900 py-2.5 px-4 text-center text-[10px] font-black tracking-[0.2em] uppercase shadow-sm sticky top-0 z-[60]">
+        🔥 PROMO GACOR: BELI 2 GRATIS 1 - KHUSUS HARI INI! 🔥
+    </div>
+
+    <!-- HEADER -->
+    <header class="bg-white/90 backdrop-blur-xl sticky top-[36px] z-50 border-b border-gray-100/50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3 cursor-pointer select-none group" onclick="handleSecretTap()">
+                    <div class="w-12 h-12 bg-lavero rounded-2xl flex items-center justify-center text-white shadow-lg rotate-3 group-hover:rotate-0 transition-all duration-300">
+                        <span class="text-2xl font-black italic">L</span>
+                    </div>
+                    <div class="leading-none">
+                        <span class="text-2xl font-black tracking-tighter block text-red-700 uppercase italic">Lavero</span>
+                        <span class="text-[9px] font-extrabold text-gray-400 uppercase tracking-widest">Premium Chicken</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div id="admin-tag" class="hidden px-4 py-2 bg-red-700 text-white text-[9px] font-black rounded-full uppercase animate-fade-in">Owner Access</div>
+                <div class="relative cursor-pointer group p-2" onclick="showView('cart')">
+                    <div class="w-12 h-12 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-700 group-hover:bg-red-50 group-hover:text-red-700 transition-all">
+                        <i class="fas fa-shopping-bag text-xl"></i>
+                    </div>
+                    <span id="cartBadge" class="absolute top-0 right-0 bg-amber-500 text-white text-[10px] w-6 h-6 flex items-center justify-center rounded-full border-4 border-white font-black shadow-sm">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- FAB UPLOAD -->
+    <button id="fab-upload-btn" onclick="openAddModal()" class="hidden fixed bottom-32 right-6 z-[80] w-16 h-16 bg-gradient-to-tr from-amber-500 to-amber-400 text-white rounded-2xl flex flex-col items-center justify-center shadow-2xl border-4 border-white hover:scale-110 active:scale-95 transition-all group">
+        <i class="fas fa-plus text-xl mb-0.5"></i>
+        <span class="text-[8px] font-black uppercase tracking-tighter">Menu</span>
+    </button>
+
+    <main class="max-w-7xl mx-auto px-6 mt-6">
+        <!-- VIEW: BERANDA -->
+        <section id="view-home" class="view space-y-10 animate-fade-in">
+            <div class="relative rounded-[3rem] overflow-hidden bg-lavero min-h-[300px] shadow-2xl flex items-center px-10 border-4 border-white/20">
+                <div class="relative z-10 text-white w-full md:w-3/5">
+                    <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full text-[10px] font-black uppercase mb-6 border border-white/20">
+                        <i class="fas fa-certificate text-amber-400"></i> Quality Guaranteed
+                    </div>
+                    <h1 class="text-5xl md:text-7xl font-black italic tracking-tighter leading-[0.85] mb-6">Crispy,<br><span class="text-amber-400">Juicy, Tasty!</span></h1>
+                    <p class="text-[12px] font-bold uppercase tracking-[0.3em] text-white/70">Ayam Goreng Pilihan Keluarga</p>
+                </div>
+                <!-- Banner Image Fallback -->
+                <div class="absolute right-[-5%] bottom-[-5%] w-[350px] h-[350px] opacity-60 bg-center bg-no-repeat bg-contain transform rotate-6 pointer-events-none" style="background-image: url('https://www.transparentpng.com/download/chicken-fried/PInmNo-chicken-fried-free-png.png');"></div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="flex items-end justify-between">
+                    <div>
+                        <h2 class="text-3xl font-black italic uppercase tracking-tighter">Menu <span class="text-red-700">Terbaik</span></h2>
+                        <p class="text-sm text-gray-400 font-medium">Klik menu untuk masukkan ke keranjang</p>
+                    </div>
+                </div>
+                <div id="productList" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-5 md:gap-8">
+                    <!-- Products will be injected here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: KERANJANG -->
+        <section id="view-cart" class="view hidden max-w-2xl mx-auto py-10 animate-fade-in">
+            <div class="flex justify-between items-center mb-12">
+                <h2 class="text-4xl font-black italic uppercase tracking-tighter">Pesanan <span class="text-red-700">Kaka</span></h2>
+                <button onclick="clearCart()" class="text-[10px] font-black text-gray-400 hover:text-red-700 uppercase tracking-widest transition-colors">Kosongkan</button>
+            </div>
+            <div id="cartItems" class="space-y-4 mb-48">
+                <!-- Cart items will be injected here -->
+            </div>
+            
+            <!-- Sticky Checkout Bar -->
+            <div id="checkout-bar" class="fixed bottom-28 left-1/2 -translate-x-1/2 w-[90%] max-w-xl bg-gray-900/95 backdrop-blur-2xl text-white p-6 rounded-[2.5rem] flex items-center justify-between shadow-2xl z-50 border border-white/10 hidden">
+                <div class="pl-2">
+                    <p class="text-[10px] text-gray-400 uppercase font-black tracking-widest mb-1">Total Harga</p>
+                    <span id="totalPrice" class="text-3xl font-black text-amber-400 italic">Rp 0</span>
+                </div>
+                <button onclick="openCheckoutModal()" class="bg-red-700 px-8 py-5 rounded-3xl font-black uppercase text-xs hover:bg-red-600 active:scale-95 transition-all shadow-xl shadow-red-900/20">Lanjut Bayar</button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-cart-state" class="text-center py-20">
+                <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-shopping-basket text-3xl text-gray-300"></i>
+                </div>
+                <h3 class="font-black text-xl uppercase italic text-gray-400">Keranjang Masih Kosong</h3>
+                <button onclick="showView('home')" class="mt-4 text-red-700 font-black uppercase text-xs">Ayo Belanja!</button>
+            </div>
+        </section>
+
+        <!-- VIEW: ADMIN -->
+        <section id="view-admin" class="view hidden pb-20 animate-fade-in">
+            <div class="bg-white rounded-[3rem] shadow-xl border border-gray-100 overflow-hidden">
+                <div class="bg-lavero p-10 text-white flex justify-between items-center">
+                    <div>
+                        <h2 class="text-3xl font-black italic uppercase tracking-tighter">Panel Pengelola</h2>
+                        <p class="text-xs text-white/60 font-bold uppercase tracking-widest">Update Menu Lavero</p>
+                    </div>
+                    <button onclick="logoutAdmin()" class="bg-white/10 hover:bg-white/20 w-14 h-14 flex items-center justify-center rounded-2xl transition-all">
+                        <i class="fas fa-power-off text-xl"></i>
+                    </button>
+                </div>
+                <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="adminProductList"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- BOTTOM NAVBAR -->
+    <nav class="fixed bottom-8 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-white shadow-2xl p-3 rounded-[2.5rem] flex justify-between items-center border border-gray-100 z-40">
+        <button onclick="showView('home')" class="nav-btn w-full h-14 flex items-center justify-center text-gray-300 active-nav transition-all">
+            <i class="fas fa-utensils text-xl"></i>
+        </button>
+        <button onclick="showView('cart')" class="nav-btn w-full h-14 flex items-center justify-center text-gray-300 transition-all">
+            <i class="fas fa-shopping-cart text-xl"></i>
+        </button>
+        <button id="admin-nav-btn" onclick="showView('admin')" class="nav-btn hidden w-full h-14 flex items-center justify-center text-gray-300 transition-all">
+            <i class="fas fa-cog text-xl"></i>
+        </button>
+    </nav>
+
+    <!-- MODAL: CHECKOUT -->
+    <div id="checkoutModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-xl z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[3rem] p-8 animate-slide-up shadow-2xl">
+            <div class="flex justify-between items-center mb-8">
+                <h3 class="text-2xl font-black uppercase italic text-red-700">Data Pengiriman</h3>
+                <button onclick="closeCheckoutModal()" class="text-gray-300 hover:text-red-700"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black uppercase text-gray-400 ml-2">Nama Lengkap</label>
+                    <input type="text" id="custName" placeholder="Contoh: Kaka Budi" class="w-full bg-gray-50 p-4 rounded-2xl outline-none border border-gray-100 font-bold focus:border-red-500 transition-colors">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black uppercase text-gray-400 ml-2">Alamat Detail</label>
+                    <textarea id="custAddress" rows="3" placeholder="Nama Jalan, No Rumah, Patokan" class="w-full bg-gray-50 p-4 rounded-2xl outline-none border border-gray-100 font-bold resize-none focus:border-red-500 transition-colors"></textarea>
+                </div>
+                <button onclick="finalizeCheckout()" class="w-full bg-green-600 hover:bg-green-700 text-white py-5 rounded-2xl font-black uppercase text-xs flex items-center justify-center gap-3 shadow-lg shadow-green-900/10 transition-all">
+                    <i class="fab fa-whatsapp text-xl"></i> Kirim Order ke WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD PRODUCT -->
+    <div id="addModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-lg z-[100] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-[3rem] overflow-hidden animate-slide-up shadow-2xl">
+            <div class="bg-lavero p-8 text-white flex justify-between items-center">
+                <h3 class="text-2xl font-black uppercase italic tracking-tighter">Menu Baru</h3>
+                <button onclick="closeAddModal()" class="text-white/50 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-8 space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="text" id="pName" placeholder="Nama Menu" class="w-full bg-gray-50 p-4 rounded-2xl outline-none font-bold border border-gray-100">
+                    <input type="number" id="pPrice" placeholder="Harga (Rp)" class="w-full bg-gray-50 p-4 rounded-2xl outline-none font-bold border border-gray-100">
+                </div>
+                <div class="bg-gray-50 p-8 rounded-[2rem] border-2 border-dashed border-gray-200 text-center cursor-pointer hover:border-red-300 transition-colors" onclick="document.getElementById('pFile').click()">
+                    <input type="file" id="pFile" class="hidden" onchange="handleImage(this)">
+                    <div id="imgPlaceholder">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-300 mb-3"></i>
+                        <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Klik untuk Upload Foto</p>
+                    </div>
+                    <img id="imgPreview" class="hidden w-40 h-40 object-cover mx-auto rounded-3xl border-4 border-white shadow-xl">
+                </div>
+                <button onclick="saveProduct()" id="saveBtn" class="w-full bg-red-700 text-white py-5 rounded-2xl font-black uppercase text-xs shadow-xl shadow-red-900/10 hover:bg-red-800 transition-all">Publish Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'lavero-fried-chicken';
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        const MY_WHATSAPP_NUMBER = "6283837985580"; 
+
+        let allProducts = [];
+        let cart = [];
+        let base64Image = "";
+        let tapCount = 0;
+        let tapTimer;
+
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await auth.signInWithCustomToken(__initial_auth_token);
+            } else {
+                await auth.signInAnonymously();
+            }
+        };
+        initAuth();
+
+        auth.onAuthStateChanged(user => {
+            if(user) {
+                db.collection('artifacts').doc(appId).collection('public').doc('data').collection('products')
+                .onSnapshot(snap => {
+                    allProducts = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderAll();
+                }, err => console.error("Firestore error:", err));
+            }
+        });
+
+        function handleSecretTap() {
+            tapCount++;
+            clearTimeout(tapTimer);
+            if(tapCount === 5) {
+                document.getElementById('admin-tag').classList.remove('hidden');
+                document.getElementById('admin-nav-btn').classList.remove('hidden');
+                document.getElementById('fab-upload-btn').classList.remove('hidden');
+                showView('admin');
+                tapCount = 0;
+            } else {
+                tapTimer = setTimeout(() => { tapCount = 0; }, 1000);
+            }
+        }
+
+        function logoutAdmin() {
+            document.getElementById('admin-tag').classList.add('hidden');
+            document.getElementById('admin-nav-btn').classList.add('hidden');
+            document.getElementById('fab-upload-btn').classList.add('hidden');
+            showView('home');
+        }
+
+        function showView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach((btn, idx) => {
+                const ids = ['home', 'cart', 'admin'];
+                if(ids[idx] === viewId) btn.classList.add('active-nav');
+                else btn.classList.remove('active-nav');
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderAll() {
+            const list = document.getElementById('productList');
+            const adminList = document.getElementById('adminProductList');
+            list.innerHTML = ''; adminList.innerHTML = '';
+
+            if (allProducts.length === 0) {
+                list.innerHTML = `<div class="col-span-full py-20 text-center text-gray-400 font-bold uppercase text-[10px] tracking-widest italic">Belum ada menu tersedia</div>`;
+            }
+
+            allProducts.forEach(p => {
+                // Customer View
+                list.innerHTML += `
+                    <div class="lavero-card p-3 cursor-pointer group animate-fade-in" onclick="addToCart('${p.id}')">
+                        <div class="image-container mb-4">
+                            <img src="${p.image}" class="w-full aspect-square object-cover" alt="${p.name}">
+                            <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
+                                <div class="bg-white text-red-700 w-10 h-10 rounded-full flex items-center justify-center shadow-xl">
+                                    <i class="fas fa-plus"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="px-1 pb-1">
+                            <h4 class="text-[11px] font-black uppercase italic text-gray-800 truncate mb-1">${p.name}</h4>
+                            <p class="text-red-700 font-black text-sm italic">Rp ${p.price.toLocaleString()}</p>
+                        </div>
+                    </div>`;
+                
+                // Admin View
+                adminList.innerHTML += `
+                    <div class="bg-gray-50 p-5 rounded-[2rem] flex items-center gap-4 border border-gray-100">
+                        <img src="${p.image}" class="w-16 h-16 object-cover rounded-2xl shadow-md">
+                        <div class="flex-1 overflow-hidden">
+                            <h5 class="text-[10px] font-black uppercase truncate italic">${p.name}</h5>
+                            <p class="text-xs font-bold text-gray-400">Rp ${p.price.toLocaleString()}</p>
+                        </div>
+                        <button onclick="deleteProduct('${p.id}')" class="w-10 h-10 flex items-center justify-center text-red-200 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>`;
+            });
+        }
+
+        function addToCart(id) {
+            const p = allProducts.find(x => x.id === id);
+            const exists = cart.find(i => i.id === id);
+            if(exists) exists.qty++; else cart.push({...p, qty: 1});
+            
+            // Visual feedback
+            const badge = document.getElementById('cartBadge');
+            badge.classList.add('pulse-promo');
+            setTimeout(() => badge.classList.remove('pulse-promo'), 500);
+            
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const list = document.getElementById('cartItems');
+            const checkoutBar = document.getElementById('checkout-bar');
+            const emptyState = document.getElementById('empty-cart-state');
+            let total = 0, count = 0;
+            
+            list.innerHTML = '';
+            
+            if (cart.length > 0) {
+                checkoutBar.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+                
+                cart.forEach((item, idx) => {
+                    total += item.price * item.qty;
+                    count += item.qty;
+                    list.innerHTML += `
+                        <div class="bg-white p-5 rounded-[2rem] flex items-center gap-5 shadow-sm border border-gray-100 animate-fade-in">
+                            <img src="${item.image}" class="w-20 h-20 object-cover rounded-2xl shadow-inner">
+                            <div class="flex-1">
+                                <h4 class="text-[11px] font-black uppercase italic text-gray-800">${item.name}</h4>
+                                <p class="text-red-700 text-sm font-black italic mt-1">Rp ${(item.price * item.qty).toLocaleString()}</p>
+                            </div>
+                            <div class="flex items-center gap-3 bg-gray-50 p-2 rounded-2xl">
+                                <button onclick="changeQty(${idx}, -1)" class="w-8 h-8 rounded-xl bg-white flex items-center justify-center text-gray-400 hover:text-red-700 shadow-sm transition-all">-</button>
+                                <span class="font-black text-sm w-4 text-center">${item.qty}</span>
+                                <button onclick="changeQty(${idx}, 1)" class="w-8 h-8 rounded-xl bg-white flex items-center justify-center text-gray-400 hover:text-red-700 shadow-sm transition-all">+</button>
+                            </div>
+                        </div>`;
+                });
+            } else {
+                checkoutBar.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+            }
+            
+            document.getElementById('totalPrice').innerText = `Rp ${total.toLocaleString()}`;
+            document.getElementById('cartBadge').innerText = count;
+        }
+
+        function changeQty(idx, d) {
+            cart[idx].qty += d;
+            if(cart[idx].qty < 1) cart.splice(idx, 1);
+            updateCartUI();
+        }
+
+        function clearCart() { 
+            if(confirm("Hapus semua pesanan?")) {
+                cart = []; 
+                updateCartUI(); 
+            }
+        }
+        
+        function openCheckoutModal() { document.getElementById('checkoutModal').classList.remove('hidden'); }
+        function closeCheckoutModal() { document.getElementById('checkoutModal').classList.add('hidden'); }
+
+        function finalizeCheckout() {
+            const name = document.getElementById('custName').value.trim();
+            const addr = document.getElementById('custAddress').value.trim();
+            if(!name || !addr) return alert("Kaka, tolong isi nama & alamatnya ya!");
+
+            let msg = `*ORDER LAVERO*%0A━━━━━━━━━━━━━━━%0A👤 *Nama:* ${name}%0A📍 *Alamat:* ${addr}%0A%0A*PESANAN:*%0A`;
+            cart.forEach(i => msg += `🍗 *${i.name}* (${i.qty}x) — Rp ${(i.price * i.qty).toLocaleString()}%0A`);
+            msg += `%0A💰 *TOTAL BAYAR: ${document.getElementById('totalPrice').innerText}*%0A━━━━━━━━━━━━━━━%0A_Mohon segera diproses ya Min!_`;
+            
+            window.open(`https://wa.me/${MY_WHATSAPP_NUMBER}?text=${msg}`);
+            closeCheckoutModal();
+        }
+
+        function openAddModal() { 
+            base64Image = "";
+            document.getElementById('imgPreview').classList.add('hidden');
+            document.getElementById('imgPlaceholder').classList.remove('hidden');
+            document.getElementById('addModal').classList.remove('hidden'); 
+        }
+        function closeAddModal() { document.getElementById('addModal').classList.add('hidden'); }
+
+        function handleImage(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 500;
+                    let w = img.width, h = img.height;
+                    if(w > h) { if(w > MAX_SIZE) { h *= MAX_SIZE / w; w = MAX_SIZE; } }
+                    else { if(h > MAX_SIZE) { w *= MAX_SIZE / h; h = MAX_SIZE; } }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    base64Image = canvas.toDataURL('image/jpeg', 0.8);
+                    document.getElementById('imgPreview').src = base64Image;
+                    document.getElementById('imgPreview').classList.remove('hidden');
+                    document.getElementById('imgPlaceholder').classList.add('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function saveProduct() {
+            if (!auth.currentUser) return;
+            const name = document.getElementById('pName').value.trim();
+            const price = parseInt(document.getElementById('pPrice').value);
+            if(!name || !price || !base64Image) return alert("Lengkapi data menu dulu ya Admin!");
+            
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true; 
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Memproses...`;
+
+            try {
+                await db.collection('artifacts').doc(appId).collection('public').doc('data').collection('products').add({
+                    name, price, image: base64Image, createdAt: new Date().toISOString()
+                });
+                closeAddModal();
+                // Clear inputs
+                document.getElementById('pName').value = "";
+                document.getElementById('pPrice').value = "";
+            } catch (err) { 
+                alert("Gagal simpan: " + err.message); 
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Publish Menu";
+            }
+        }
+
+        async function deleteProduct(id) {
+            if(confirm("Hapus menu ini secara permanen?")) {
+                try {
+                    await db.collection('artifacts').doc(appId).collection('public').doc('data').collection('products').doc(id).delete();
+                } catch(e) { alert("Gagal hapus"); }
+            }
+        }
+    </script>
+</body>
+</html>
